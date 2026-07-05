@@ -1,0 +1,106 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    function isAdmin() {
+      return isAuthenticated() &&
+        (
+          (request.auth.token.email == "quadcosmos@gmail.com" && request.auth.token.email_verified == true) ||
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+        );
+    }
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+    function uidNotModified() {
+      return !('uid' in request.resource.data) || request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validation functions
+    function isValidSong(data) {
+      return hasRequiredFields(['uid', 'title', 'lyrics', 'createdAt']) &&
+             hasOnlyAllowedFields(['uid', 'title', 'lyrics', 'style', 'albumArtUrl', 'sunoUrl', 'albumId', 'dueDate', 'createdAt']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             (data.lyrics is string || data.lyrics is list) && 
+             (!('style' in data) || data.style == null || (data.style is string && data.style.size() < 100)) &&
+             (!('albumArtUrl' in data) || data.albumArtUrl == null || (data.albumArtUrl is string && data.albumArtUrl.size() < 2000000)) &&
+             (!('sunoUrl' in data) || data.sunoUrl == null || (data.sunoUrl is string && data.sunoUrl.size() < 2000)) &&
+             (!('albumId' in data) || data.albumId == null || (data.albumId is string && data.albumId.size() < 100)) &&
+             (!('dueDate' in data) || data.dueDate == null || data.dueDate is timestamp || data.dueDate is string) &&
+             (data.createdAt is timestamp || data.createdAt == request.time);
+    }
+
+    function isValidAlbum(data) {
+      return hasRequiredFields(['uid', 'title', 'createdAt']) &&
+             hasOnlyAllowedFields(['uid', 'title', 'description', 'artUrl', 'createdAt']) &&
+             data.uid is string && data.uid.size() > 0 &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             (!('description' in data) || data.description == null || (data.description is string && data.description.size() < 1000)) &&
+             (!('artUrl' in data) || data.artUrl == null || (data.artUrl is string && data.artUrl.size() < 2000000)) &&
+             (data.createdAt is timestamp || data.createdAt == request.time);
+    }
+
+    function isValidUser(data) {
+      return hasRequiredFields(['uid', 'email', 'role']) &&
+             hasOnlyAllowedFields(['uid', 'email', 'displayName', 'photoURL', 'role', 'lastLogin', 'createdAt']) &&
+             data.uid is string && data.email is string &&
+             data.role in ['user', 'admin'];
+    }
+
+    function isValidPromptLog(data) {
+      return hasRequiredFields(['uid', 'topic', 'createdAt']) &&
+             hasOnlyAllowedFields(['uid', 'email', 'topic', 'personaId', 'language', 'createdAt']) &&
+             data.uid is string && data.topic is string && 
+             (data.createdAt is timestamp || data.createdAt == request.time);
+    }
+
+    function isValidCustomStyle(data) {
+      return data.keys().hasAll(['uid', 'name', 'prompt', 'createdAt']) &&
+             data.uid is string && data.name is string && data.prompt is string;
+    }
+
+    // Collection matches
+    match /songs/{songId} {
+      allow read: if isAuthenticated() && (isOwner(resource.data.uid) || isAdmin());
+      allow create: if isAuthenticated() && isValidSong(request.resource.data) && request.resource.data.uid == request.auth.uid;
+      allow update: if isAuthenticated() && (isOwner(resource.data.uid) || isAdmin()) && isValidSong(request.resource.data) && uidNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated() && (isOwner(resource.data.uid) || isAdmin());
+    }
+
+    match /albums/{albumId} {
+      allow read: if isAuthenticated() && (isOwner(resource.data.uid) || isAdmin());
+      allow create: if isAuthenticated() && isValidAlbum(request.resource.data) && request.resource.data.uid == request.auth.uid;
+      allow update: if isAuthenticated() && (isOwner(resource.data.uid) || isAdmin()) && isValidAlbum(request.resource.data) && uidNotModified() && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isAuthenticated() && (isOwner(resource.data.uid) || isAdmin());
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (isOwner(userId) || isAdmin());
+      allow create: if isAuthenticated() && isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == 'user' || isAdmin());
+      allow update: if isAuthenticated() && (isOwner(userId) || isAdmin()) && isValidUser(request.resource.data) && (isAdmin() || request.resource.data.role == resource.data.role);
+      allow delete: if isAdmin();
+    }
+
+    match /promptLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated() && isValidPromptLog(request.resource.data) && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAdmin();
+    }
+
+    match /customStyles/{styleId} {
+      allow read: if isAuthenticated() && resource.data.uid == request.auth.uid;
+      allow create: if isAuthenticated() && isValidCustomStyle(request.resource.data) && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "entities": {
+    "Song": {
+      "title": "Song",
+      "description": "A generated rap song.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The ID of the user who created the song." },
+        "title": { "type": "string", "description": "The title of the song." },
+        "lyrics": { "type": "object", "description": "The full lyrics of the song (array of blocks)." },
+        "style": { "type": "string", "description": "The style used for the song." },
+        "albumArtUrl": { "type": "string", "description": "The URL of the generated album art." },
+        "sunoUrl": { "type": "string", "description": "The URL of the song on Suno." },
+        "albumId": { "type": "string", "description": "The ID of the album this song belongs to." },
+        "dueDate": { "type": "string", "format": "date-time", "description": "The deadline for completing the song." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the song was created." }
+      },
+      "required": ["uid", "title", "lyrics", "createdAt"]
+    },
+    "CustomStyle": {
+      "title": "CustomStyle",
+      "description": "A user-created style prompt.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The ID of the user who created the style." },
+        "name": { "type": "string", "description": "The name of the style." },
+        "prompt": { "type": "string", "description": "The prompt describing the style." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the style was created." }
+      },
+      "required": ["uid", "name", "prompt", "createdAt"]
+    },
+    "Album": {
+      "title": "Album",
+      "description": "A collection of songs.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The ID of the user who created the album." },
+        "title": { "type": "string", "description": "The title of the album." },
+        "description": { "type": "string", "description": "A description of the album." },
+        "artUrl": { "type": "string", "description": "The URL of the album art." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the album was created." }
+      },
+      "required": ["uid", "title", "createdAt"]
+    },
+    "User": {
+      "title": "User",
+      "description": "User profile and settings.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique ID of the user." },
+        "email": { "type": "string", "description": "The user's email address." },
+        "displayName": { "type": "string", "description": "The user's display name." },
+        "photoURL": { "type": "string", "description": "The user's profile photo URL." },
+        "role": { "type": "string", "enum": ["user", "admin"], "description": "The user's role in the system." },
+        "tokensUsed": { "type": "integer", "description": "The number of tokens used by the user." },
+        "tokensLimit": { "type": "integer", "description": "The maximum number of tokens allowed for the user." },
+        "lastLogin": { "type": "string", "format": "date-time", "description": "The timestamp of the user's last login." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the user account was first created." }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "PromptLog": {
+      "title": "PromptLog",
+      "description": "A log of prompts used by users.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The ID of the user who used the prompt." },
+        "email": { "type": "string", "description": "The email of the user." },
+        "topic": { "type": "string", "description": "The topic of the rap." },
+        "personaId": { "type": "string", "description": "The ID of the persona used." },
+        "language": { "type": "string", "description": "The language used." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the prompt was used." }
+      },
+      "required": ["uid", "topic", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/songs/{songId}": {
+      "schema": { "$ref": "Song" },
+      "description": "Collection of saved songs."
+    },
+    "/albums/{albumId}": {
+      "schema": { "$ref": "Album" },
+      "description": "Collection of albums."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "User" },
+      "description": "User profiles and settings."
+    },
+    "/promptLogs/{logId}": {
+      "schema": { "$ref": "PromptLog" },
+      "description": "Logs of user prompts."
+    },
+    "/customStyles/{styleId}": {
+      "schema": { "$ref": "CustomStyle" },
+      "description": "Collection of user-created styles."
+    }
+  }
+}
